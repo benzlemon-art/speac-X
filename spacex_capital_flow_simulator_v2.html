@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpaceX IPO Capital Flow & DELTA Impact Simulator v2</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Charts for Sankey Diagram -->
+    <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+    <!-- Google Fonts (Prompt & JetBrains Mono) -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: #0b0f19;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom styling to override Google Charts default tooltips to match dark theme */
+        .google-visualization-tooltip {
+            background-color: #1e293b !important;
+            border: 1px solid #334155 !important;
+            border-radius: 8px !important;
+            color: #f8fafc !important;
+            font-family: 'Prompt', sans-serif !important;
+            padding: 10px !important;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5) !important;
+        }
+    </style>
+</head>
+<body class="text-slate-200 min-h-screen p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <header class="mb-8 border-b border-slate-800 pb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <div class="flex items-center gap-3">
+                    <span class="px-2.5 py-1 text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 rounded-full">Prop Trading Desk</span>
+                    <span class="px-2.5 py-1 text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-full">True River Flow Model (Sankey)</span>
+                </div>
+                <h1 class="text-2xl md:text-3xl font-bold text-white mt-2 tracking-tight">SpaceX IPO Capital Flow Simulator <span class="text-indigo-400 text-xl font-mono">v2.0</span></h1>
+                <p class="text-slate-400 text-sm mt-1">แบบจำลองวิเคราะห์การเคลื่อนย้ายของสายน้ำแห่งทุน (Capital River Flow) เจาะลึกกลุ่ม Mag 7 และดัชนีไทย</p>
+            </div>
+            <div class="text-right">
+                <span class="text-xs text-slate-500 block">ฐานคำนวณสเกลใหญ่</span>
+                <span class="text-sm font-mono text-emerald-400 font-bold">DELTA Market Cap: 4.0T THB</span>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Column: Controls/Inputs (4 Cols) -->
+            <div class="lg:col-span-4 bg-slate-900/40 border border-slate-800/80 rounded-2xl p-6 backdrop-blur-xl h-fit space-y-6">
+                <h2 class="text-lg font-semibold text-white flex items-center gap-2 border-b border-slate-800 pb-3">
+                    <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                    ตัวแปรระบบ (Parameters)
+                </h2>
+                
+                <div class="space-y-5">
+                    <!-- Input 1: IPO Size -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-medium text-slate-300">ขนาดการระดมทุน IPO (USD)</label>
+                            <span id="ipoSizeVal" class="text-sm font-mono font-bold text-indigo-400">75,000 M</span>
+                        </div>
+                        <input type="range" id="ipoSize" min="50000" max="150000" step="5000" value="75000" class="w-full accent-indigo-500 bg-slate-800 h-2 rounded-lg cursor-pointer">
+                        <span class="text-[11px] text-slate-500 mt-1 block">เป้าหมายเม็ดเงินระดมทุนตั้งต้นของ SpaceX ($75B)</span>
+                    </div>
+
+                    <!-- Input 2: EM Drain Ratio -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-medium text-slate-300">สัดส่วนการดึงเงินจาก EM ( % )</label>
+                            <span id="emDrainVal" class="text-sm font-mono font-bold text-indigo-400">10.0%</span>
+                        </div>
+                        <input type="range" id="emDrain" min="1" max="25" step="0.5" value="10" class="w-full accent-indigo-500 bg-slate-800 h-2 rounded-lg cursor-pointer">
+                        <span class="text-[11px] text-slate-500 mt-1 block">สัดส่วนการดึงสภาพคล่องออกจากกลุ่มตลาดเกิดใหม่</span>
+                    </div>
+
+                    <!-- Input 3: Thai Share of EM -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-medium text-slate-300">สัดส่วน Flow ตกที่ตลาดไทย ( % )</label>
+                            <span id="thaiShareVal" class="text-sm font-mono font-bold text-indigo-400">2.0%</span>
+                        </div>
+                        <input type="range" id="thaiShare" min="0.5" max="5" step="0.1" value="2" class="w-full accent-indigo-500 bg-slate-800 h-2 rounded-lg cursor-pointer">
+                        <span class="text-[11px] text-slate-500 mt-1 block">ส่วนแบ่งแรงเทขายแบบตะกร้า (Basket Sell) ที่ลงตลาดหุ้นไทย</span>
+                    </div>
+
+                    <!-- Input 4: DELTA Weight in SET -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-medium text-slate-300">น้ำหนัก DELTA ในดัชนี ( % )</label>
+                            <span id="deltaWeightVal" class="text-sm font-mono font-bold text-indigo-400">22.0%</span>
+                        </div>
+                        <input type="range" id="deltaWeight" min="10" max="35" step="0.5" value="22" class="w-full accent-indigo-500 bg-slate-800 h-2 rounded-lg cursor-pointer">
+                        <span class="text-[11px] text-slate-500 mt-1 block">สัดส่วนการกระจายแรงขายลงตัวหุ้น DELTA (ฐาน 4.0 ล้านล้านบาท)</span>
+                    </div>
+
+                    <!-- Input 5: FX Rate -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="text-sm font-medium text-slate-300">อัตราแลกเปลี่ยน (USD/THB)</label>
+                            <span id="fxRateVal" class="text-sm font-mono font-bold text-indigo-400">35.00</span>
+                        </div>
+                        <input type="range" id="fxRate" min="33" max="37" step="0.10" value="35.00" class="w-full accent-indigo-500 bg-slate-800 h-2 rounded-lg cursor-pointer">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Sankey River Flow Chart & Metrics (8 Cols) -->
+            <div class="lg:col-span-8 space-y-6">
+                
+                <!-- Quick Metric Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-slate-900/30 border border-slate-800/80 rounded-xl p-4">
+                        <span class="text-xs font-medium text-slate-400 block">US Market Drain</span>
+                        <span id="cardUSDrain" class="text-xl font-bold font-mono text-white tracking-tight mt-1 block">$0 M</span>
+                    </div>
+                    <div class="bg-slate-900/30 border border-slate-800/80 rounded-xl p-4 border-l-2 border-l-rose-500/50">
+                        <span class="text-xs font-medium text-rose-400 block">DELTA Outflow (USD)</span>
+                        <span id="cardDeltaUSD" class="text-xl font-bold font-mono text-rose-400 tracking-tight mt-1 block">$0 M</span>
+                    </div>
+                    <div class="bg-indigo-950/20 border border-indigo-500/30 rounded-xl p-4 border-l-2 border-l-indigo-500/50">
+                        <span class="text-xs font-medium text-indigo-400 block">DELTA Outflow (THB)</span>
+                        <span id="cardDeltaTHB" class="text-2xl font-extrabold font-mono text-indigo-300 tracking-tight mt-1 block">0.00 ล้านบาท</span>
+                    </div>
+                </div>
+
+                <!-- True River Flow Chart (Sankey Diagram Container) -->
+                <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
+                            แผนภาพสายน้ำแห่งทุน (Capital River Flow Diagram)
+                        </h3>
+                        <span class="text-[11px] text-slate-500 font-mono">Unit: Million USD</span>
+                    </div>
+                    
+                    <!-- Sankey Frame -->
+                    <div class="w-full overflow-x-auto bg-[#0d1321]/60 rounded-xl border border-slate-800 p-2">
+                        <div id="sankey_chart" class="w-full min-w-[700px] h-[450px]"></div>
+                    </div>
+                </div>
+
+                <!-- Analytical Summary Table -->
+                <div class="bg-slate-900/20 border border-slate-800/80 rounded-2xl p-5 overflow-hidden">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">สรุปผลกระทบรายเซกเตอร์และรายตัว (Data Stream Ledger)</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs font-mono text-slate-300">
+                            <thead>
+                                <tr class="border-b border-slate-800 text-slate-500 font-sans">
+                                    <th class="pb-2 font-medium">Asset / Node Name</th>
+                                    <th class="pb-2 font-medium text-right">Estimated Weight</th>
+                                    <th class="pb-2 font-medium text-right">Flow Impact (USD)</th>
+                                    <th class="pb-2 font-medium text-right">Flow Impact (Local)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-800/50">
+                                <tr><td class="py-2 font-sans text-slate-200">Microsoft (MSFT)</td><td class="text-right py-2">8.00% (of US)</td><td id="t_msft" class="text-right py-2 text-indigo-300">$0 M</td><td class="text-right py-2 text-slate-500">-</td></tr>
+                                <tr><td class="py-2 font-sans text-slate-200">Apple (AAPL)</td><td class="text-right py-2">7.50% (of US)</td><td id="t_aapl" class="text-right py-2 text-indigo-300">$0 M</td><td class="text-right py-2 text-slate-500">-</td></tr>
+                                <tr><td class="py-2 font-sans text-slate-200">NVIDIA (NVDA)</td><td class="text-right py-2">7.00% (of US)</td><td id="t_nvda" class="text-right py-2 text-indigo-300">$0 M</td><td class="text-right py-2 text-slate-500">-</td></tr>
+                                <tr><td class="py-2 font-sans text-slate-200">Amazon (AMZN)</td><td class="text-right py-2">4.00% (of US)</td><td id="t_amzn" class="text-right py-2 text-indigo-300">$0 M</td><td class="text-right py-2 text-slate-500">-</td></tr>
+                                <tr><td class="py-2 font-sans text-slate-200">Alphabet (GOOGL)</td><td class="text-right py-2">3.50% (of US)</td><td id="t_googl" class="text-right py-2 text-indigo-300">$0 M</td><td class="text-right py-2 text-slate-500">-</td></tr>
+                                <tr><td class="py-2 font-sans text-slate-200">Meta (META)</td><td class="text-right py-2">2.00% (of US)</td><td id="t_meta" class="text-right py-2 text-indigo-300">$0 M</td><td class="text-right py-2 text-slate-500">-</td></tr>
+                                <tr><td class="py-2 font-sans text-slate-200">Tesla (TSLA)</td><td class="text-right py-2">1.50% (of US)</td><td id="t_tsla" class="text-right py-2 text-indigo-300">$0 M</td><td class="text-right py-2 text-slate-500">-</td></tr>
+                                <tr class="bg-rose-950/10 font-bold"><td class="py-2 font-sans text-rose-400">DELTA Electronics (TH)</td><td id="t_dWeight" class="text-right py-2 text-rose-400">22.00% (of TH)</td><td id="t_dUSD" class="text-right py-2 text-rose-400">$0 M</td><td id="t_dTHB" class="text-right py-2 text-emerald-400">0.00 M THB</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Execution Block -->
+    <script>
+        // Load Google Charts package
+        google.charts.load('current', {'packages':['sankey']});
+        google.charts.setOnLoadCallback(() => {
+            window.chartsLoaded = true;
+            updateSimulation();
+        });
+
+        // DOM Inputs
+        const ipoSizeInput = document.getElementById('ipoSize');
+        const emDrainInput = document.getElementById('emDrain');
+        const thaiShareInput = document.getElementById('thaiShare');
+        const deltaWeightInput = document.getElementById('deltaWeight');
+        const fxRateInput = document.getElementById('fxRate');
+
+        // DOM Labels
+        const ipoSizeVal = document.getElementById('ipoSizeVal');
+        const emDrainVal = document.getElementById('emDrainVal');
+        const thaiShareVal = document.getElementById('thaiShareVal');
+        const deltaWeightVal = document.getElementById('deltaWeightVal');
+        const fxRateVal = document.getElementById('fxRateVal');
+
+        // DOM Outputs
+        const cardUSDrain = document.getElementById('cardUSDrain');
+        const cardDeltaUSD = document.getElementById('cardDeltaUSD');
+        const cardDeltaTHB = document.getElementById('cardDeltaTHB');
+
+        // Table Elements
+        const t_msft = document.getElementById('t_msft');
+        const t_aapl = document.getElementById('t_aapl');
+        const t_nvda = document.getElementById('t_nvda');
+        const t_amzn = document.getElementById('t_amzn');
+        const t_googl = document.getElementById('t_googl');
+        const t_meta = document.getElementById('t_meta');
+        const t_tsla = document.getElementById('t_tsla');
+        const t_dWeight = document.getElementById('t_dWeight');
+        const t_dUSD = document.getElementById('t_dUSD');
+        const t_dTHB = document.getElementById('t_dTHB');
+
+        function updateSimulation() {
+            const ipoSize = parseFloat(ipoSizeInput.value);
+            const emDrainPct = parseFloat(emDrainInput.value);
+            const thaiSharePct = parseFloat(thaiShareInput.value);
+            const deltaWeightPct = parseFloat(deltaWeightInput.value);
+            const fxRate = parseFloat(fxRateInput.value);
+
+            // Sync Labels
+            ipoSizeVal.innerText = ipoSize.toLocaleString() + " M";
+            emDrainVal.innerText = emDrainPct.toFixed(1) + "%";
+            thaiShareVal.innerText = thaiSharePct.toFixed(1) + "%";
+            deltaWeightVal.innerText = deltaWeightPct.toFixed(1) + "%";
+            fxRateVal.innerText = fxRate.toFixed(2);
+            t_dWeight.innerText = deltaWeightPct.toFixed(2) + "% (of TH)";
+
+            // Main Core Calculations
+            const emDrainUSD = ipoSize * (emDrainPct / 100);
+            const usDrainUSD = ipoSize - emDrainUSD;
+            const thaiDrainUSD = emDrainUSD * (thaiSharePct / 100);
+            const deltaDrainUSD = thaiDrainUSD * (deltaWeightPct / 100);
+            const deltaDrainTHB = deltaDrainUSD * fxRate;
+
+            // Update Cards
+            cardUSDrain.innerText = "$" + Math.round(usDrainUSD).toLocaleString() + " M";
+            cardDeltaUSD.innerText = "$" + deltaDrainUSD.toFixed(2) + " M";
+            cardDeltaTHB.innerText = deltaDrainTHB.toFixed(2) + " ล้านบาท";
+
+            // Mag 7 Vectors
+            const msft = usDrainUSD * 0.08;
+            const aapl = usDrainUSD * 0.075;
+            const nvda = usDrainUSD * 0.07;
+            const amzn = usDrainUSD * 0.04;
+            const googl = usDrainUSD * 0.035;
+            const meta = usDrainUSD * 0.02;
+            const tsla = usDrainUSD * 0.015;
+            const otherUS = usDrainUSD - (msft + aapl + nvda + amzn + googl + meta + tsla);
+
+            const otherEM = emDrainUSD - thaiDrainUSD;
+            const otherThai = thaiDrainUSD - deltaDrainUSD;
+
+            // Sync Table Cells
+            t_msft.innerText = "$" + Math.round(msft).toLocaleString() + " M";
+            t_aapl.innerText = "$" + Math.round(aapl).toLocaleString() + " M";
+            t_nvda.innerText = "$" + Math.round(nvda).toLocaleString() + " M";
+            t_amzn.innerText = "$" + Math.round(amzn).toLocaleString() + " M";
+            t_googl.innerText = "$" + Math.round(googl).toLocaleString() + " M";
+            t_meta.innerText = "$" + Math.round(meta).toLocaleString() + " M";
+            t_tsla.innerText = "$" + Math.round(tsla).toLocaleString() + " M";
+            t_dUSD.innerText = "$" + deltaDrainUSD.toFixed(2) + " M";
+            t_dTHB.innerText = deltaDrainTHB.toFixed(2) + " M THB";
+
+            // Draw Sankey if Google Charts API is fully responsive
+            if (window.chartsLoaded) {
+                const data = new google.visualization.DataTable();
+                data.addColumn('string', 'From');
+                data.addColumn('string', 'To');
+                data.addColumn('number', 'Volume (M USD)');
+                
+                data.addRows([
+                    ['Global Pool', 'US Markets Drain', usDrainUSD],
+                    ['Global Pool', 'Emerging Markets Drain', emDrainUSD],
+                    
+                    ['US Markets Drain', 'Microsoft (MSFT)', msft],
+                    ['US Markets Drain', 'Apple (AAPL)', aapl],
+                    ['US Markets Drain', 'NVIDIA (NVDA)', nvda],
+                    ['US Markets Drain', 'Amazon (AMZN)', amzn],
+                    ['US Markets Drain', 'Alphabet (GOOGL)', googl],
+                    ['US Markets Drain', 'Meta (META)', meta],
+                    ['US Markets Drain', 'Tesla (TSLA)', tsla],
+                    ['US Markets Drain', 'Other US Equities', otherUS],
+                    
+                    ['Emerging Markets Drain', 'Thailand (SET) Flow', thaiDrainUSD],
+                    ['Emerging Markets Drain', 'Other EM Nodes', otherEM],
+                    
+                    ['Thailand (SET) Flow', 'DELTA Electronics', deltaDrainUSD],
+                    ['Thailand (SET) Flow', 'Other SET Stocks', otherThai]
+                ]);
+
+                // Design Palette & Customization Nodes
+                const colors = ['#6366f1', '#4f46e5', '#f43f5e', '#ec4899', '#3b82f6', '#10b981', '#f59e0b', '#84cc16', '#a855f7', '#06b6d4', '#14b8a6', '#64748b'];
+                const options = {
+                    sankey: {
+                        node: {
+                            colors: colors,
+                            label: { fontName: 'Prompt', fontSize: 11, color: '#e2e8f0' },
+                            nodePadding: 22,
+                            width: 12,
+                            interactivity: true
+                        },
+                        link: {
+                            colorMode: 'gradient',
+                            colors: colors,
+                            fillOpacity: 0.18
+                        }
+                    }
+                };
+
+                const chart = new google.visualization.Sankey(document.getElementById('sankey_chart'));
+                chart.draw(data, options);
+            }
+        }
+
+        // Event Trigger Handlers
+        [ipoSizeInput, emDrainInput, thaiShareInput, deltaWeightInput, fxRateInput].forEach(element => {
+            element.addEventListener('input', updateSimulation);
+        });
+
+        // Smart Handle resize window
+        window.addEventListener('resize', () => {
+            if (window.chartsLoaded) updateSimulation();
+        });
+    </script>
+</body>
+</html>
